@@ -1,0 +1,55 @@
+id = "magi-2-image-to-video"
+label = "MAGI-2 — Image to video API"
+category = "VID"
+platform = "sandai"
+endpoint = "magi-2-image-to-video"
+description = "MAGI-2 — Image to video API"
+
+[pricing]
+note = "USD 0.08 per second of video at 1080p on the real-time API (USD 0.05 on the batch API), from platform.sand.ai/docs/model-pricing"
+
+[general]
+kind = "video"
+prompt = "optional"
+image_url_param = "image_url"
+slots = ["end_image_url"]
+duration_param_name = "duration"
+
+[params.seed]
+label = "Seed"
+type = "integer"
+min = 0
+max = 4294967295
+
+[params.duration]
+label = "Duration"
+type = "integer"
+default = 5
+min = 4
+max = 30
+
+[params.resolution]
+label = "Resolution"
+type = "select"
+default = "1080p"
+options = [
+  { value = "1080p", label = "1080p" },
+]
+
+[params.aspect_ratio]
+label = "Aspect Ratio"
+type = "select"
+default = "16:9"
+options = [
+  { value = "21:9", label = "21:9" },
+  { value = "16:9", label = "16:9" },
+  { value = "4:3", label = "4:3" },
+  { value = "1:1", label = "1:1" },
+  { value = "3:4", label = "3:4" },
+  { value = "9:16", label = "9:16" },
+]
+
+[params.generate_audio]
+label = "Generate Audio"
+type = "boolean"
+default = true

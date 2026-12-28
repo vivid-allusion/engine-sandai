@@ -31,13 +31,16 @@ from typing import Any
 from . import outputs, tasks, transport
 from .catalog import Catalog, EndpointSpec, load_catalog
 from .datatypes import EngineError, InputFile, OutputFile, ProgressEvent
-from .payloads import build_input, compose_prompt
+from .payloads import build_ark_input, build_input, compose_prompt
 
 DEFAULT_POLL_INTERVAL = 10.0
 DEFAULT_TASK_TIMEOUT = 3600.0
 
 SUBMIT_PATH = "v2/generations"
 STATUS_PATH = "v2/generations/{id}"
+ARK_SUBMIT_PATH = "compatible/ark/api/v3/contents/generations/tasks"
+ARK_STATUS_PATH = ARK_SUBMIT_PATH + "/{id}"
+ARK_MODEL = "magi-2"
 
 
 class Engine:
@@ -123,11 +126,16 @@ class Engine:
 
         api_payload: dict | None = None
         try:
-            api_payload, warnings = build_input(self._profile, spec, params, prompt, item)
-            for warning in warnings:
-                self._emit(f"{prefix} ⚠️  {warning}", level="warning")
+            ark = bool(spec.image_url_param)  # pictures in: the Ark path
+            if ark:
+                api_payload = build_ark_input(params, prompt, item)
+            else:
+                api_payload, warnings = build_input(self._profile, spec, params, prompt, item)
+                for warning in warnings:
+                    self._emit(f"{prefix} ⚠️  {warning}", level="warning")
 
-            record = self._dispatch({"model": spec.model, **api_payload}, prefix)
+            model = ARK_MODEL if ark else spec.model
+            record = self._dispatch({"model": model, **api_payload}, prefix, ark)
             urls = tasks.output_urls(record)
             self._emit(f"{prefix} 📦 Payload: {api_payload}")
             saved = self._save_results(
@@ -191,14 +199,14 @@ class Engine:
 
     # ── provider calls ────────────────────────────────────────────────────
 
-    def _dispatch(self, payload: dict, prefix: str) -> dict:
+    def _dispatch(self, payload: dict, prefix: str, ark: bool = False) -> dict:
         """Submit the job, wait for it, return its terminal record."""
         request = self._make_request(prefix)
-        job = tasks.submit(request, SUBMIT_PATH, payload, emit=self._emit, prefix=prefix)
+        job = tasks.submit(request, ARK_SUBMIT_PATH if ark else SUBMIT_PATH, payload, emit=self._emit, prefix=prefix)
         return tasks.await_job(
             request,
             job,
-            status_path=STATUS_PATH,
+            status_path=ARK_STATUS_PATH if ark else STATUS_PATH,
             poll_interval=self._poll_interval,
             timeout=self._task_timeout,
             emit=self._emit,

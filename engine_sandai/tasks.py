@@ -24,7 +24,7 @@ RequestFn = Callable[..., dict]
 EmitFn = Callable[[str], None]
 
 #: Statuses a job can still leave on its own.
-LIVE_STATUSES = frozenset({"queued", "processing"})
+LIVE_STATUSES = frozenset({"queued", "running", "processing"})
 SUCCESS_STATUSES = frozenset({"succeeded"})
 
 
@@ -99,6 +99,9 @@ def output_urls(record: dict) -> list[str]:
     """The finished video's URL: no key needed, good for 60 minutes."""
     output = record.get("output")
     url = output.get("videoUrl") if isinstance(output, dict) else None
+    content = record.get("content")
+    if not url and isinstance(content, dict):
+        url = content.get("video_url")
     return [str(url)] if url else []
 
 

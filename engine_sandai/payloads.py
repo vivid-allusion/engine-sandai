@@ -87,6 +87,23 @@ def build_input(
     return payload, warnings
 
 
+def build_ark_input(params: dict, prompt: str, item: InputFile) -> dict:
+    """Body for Sand.ai's Ark-compatible create: the pictures go in ``content``."""
+    content: list[dict] = []
+    if prompt:
+        content.append({"type": "text", "text": prompt})
+    frames = [("first_frame", item.reference_urls[:1]), ("last_frame", (item.references or {}).get("end_image_url", [])[:1])]
+    for role, urls in frames:
+        content.extend({"type": "image_url", "role": role, "image_url": {"url": url}} for url in urls)
+    body: dict[str, Any] = {"content": content}
+    for key in ("duration", "generate_audio", "seed", "resolution"):
+        if not is_unset(params.get(key)):
+            body[key] = params[key]
+    if not is_unset(params.get("aspect_ratio")):
+        body["ratio"] = params["aspect_ratio"]
+    return body
+
+
 def _camel(key: str) -> str:
     head, *rest = key.split("_")
     return head + "".join(word.capitalize() for word in rest)
