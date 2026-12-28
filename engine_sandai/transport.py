@@ -15,7 +15,9 @@ import ssl
 import time
 import urllib.error
 import urllib.request
+import uuid
 from collections.abc import Callable
+from pathlib import Path
 from urllib.parse import urlencode
 
 import certifi
@@ -207,6 +209,30 @@ class Client:
         except ValueError:
             raise ProviderError(200, f"Unreadable response body: {body[:_MAX_ERROR_CHARS]}") from None
         return decoded if isinstance(decoded, dict) else {"data": decoded}
+
+    def upload(self, path: str, file: Path) -> dict:
+        """POST one file as multipart/form-data, field ``file``."""
+        boundary = uuid.uuid4().hex
+        head = (
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; "
+            f"filename=\"{file.name}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+        ).encode()
+        data = head + file.read_bytes() + f"\r\n--{boundary}--\r\n".encode()
+        request = urllib.request.Request(
+            f"{self.base_url}/{path.lstrip('/')}",
+            data=data,
+            headers={**self._headers, "Content-Type": f"multipart/form-data; boundary={boundary}"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout, context=_ssl_context()) as response:
+                return json.loads(response.read().decode("utf-8", "replace"))
+        except urllib.error.HTTPError as exc:
+            raise self._http_error(exc) from None
+        except urllib.error.URLError as exc:
+            raise ProviderError(0, f"Connection to {self.base_url} failed: {exc.reason}") from None
+        except ValueError:
+            raise ProviderError(200, "Unreadable response to an upload") from None
 
     def download(self, url: str) -> bytes:
         """Fetch a result file.

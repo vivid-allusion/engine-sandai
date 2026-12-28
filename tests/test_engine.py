@@ -38,6 +38,13 @@ class FakeClient:
     def download(self, url):
         return self.payload
 
+    def upload(self, path, file):
+        self.calls.append({"method": "UPLOAD", "path": path, "file": file.name})
+        response = self.script.pop(0)
+        if isinstance(response, Exception):
+            raise response
+        return response
+
 
 def make_engine(tmp_path, monkeypatch, client, **profile):
     monkeypatch.setattr(Engine, "_client", lambda self: client)
@@ -113,3 +120,55 @@ def test_a_fatal_error_stops_the_batch(tmp_path, monkeypatch):
 
 def test_the_catalogue_parses():
     assert len(load_catalog()) >= 1
+
+
+def a_reference_run(tmp_path, monkeypatch, client, refs, urls=()):
+    for name in ("face.png", "walk.mp4", "wind.wav"):
+        (tmp_path / name).write_bytes(b"x")
+    item = an_input(tmp_path)
+    item.reference_urls = list(urls)
+    item.references = refs
+    return make_engine(tmp_path, monkeypatch, client, endpoint="magi-2-reference-to-video").run([item])
+
+
+def test_references_are_uploaded_once_and_sent_as_parts_in_order(tmp_path, monkeypatch):
+    big = 9007199254740993
+    client = FakeClient([
+        {"id": big},
+        {"id": big + 1},
+        {"id": big + 2},
+        {"id": "job-1"},
+        {"id": "job-1", "status": "succeeded", "output": {"videoUrl": "https://cdn.invalid/out"}},
+    ])
+    refs = {
+        "reference_images": [str(tmp_path / "face.png"), "https://example.com/a.png"],
+        "reference_videos": [str(tmp_path / "walk.mp4")],
+        "reference_audios": [str(tmp_path / "wind.wav")],
+    }
+    results = a_reference_run(tmp_path, monkeypatch, client, refs)
+    assert [r.status for r in results] == ["ok"]
+    assert [c["file"] for c in client.calls if c["method"] == "UPLOAD"] == ["face.png", "walk.mp4", "wind.wav"]
+    assert client.calls[3]["payload"]["model"] == "magi-2"
+    assert client.calls[3]["payload"]["parts"] == [
+        {"type": "text", "text": "a paper lantern"},
+        {"type": "reference_image", "image": {"assetId": str(big)}},
+        {"type": "reference_image", "image": {"url": "https://example.com/a.png"}},
+        {"type": "reference_video", "video": {"assetId": str(big + 1)}},
+        {"type": "reference_audio", "audio": {"assetId": str(big + 2)}},
+    ]
+
+
+def test_too_many_references_stop_before_anything_is_sent(tmp_path, monkeypatch):
+    client = FakeClient([])
+    results = a_reference_run(tmp_path, monkeypatch, client, {"reference_audios": ["https://e.com/s.wav"] * 6})
+    assert results[0].status == "error"
+    assert "at most 5" in results[0].error_msg
+    assert client.calls == []
+
+
+def test_a_refused_upload_is_the_items_error_and_no_create_is_sent(tmp_path, monkeypatch):
+    client = FakeClient([ProviderError(400, "unsupported file extension", {"code": "00200"})])
+    results = a_reference_run(tmp_path, monkeypatch, client, {"reference_images": [str(tmp_path / "face.png")]})
+    assert results[0].status == "error"
+    assert "unsupported file extension" in results[0].error_msg
+    assert [c["method"] for c in client.calls] == ["UPLOAD"]

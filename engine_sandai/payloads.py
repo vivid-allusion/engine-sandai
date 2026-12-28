@@ -17,6 +17,9 @@ The rules, all of them learned from a provider rejecting a payload:
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 from .catalog import NON_PAYLOAD_KEYS, PROMPT_KEY, EndpointSpec
@@ -102,6 +105,44 @@ def build_ark_input(params: dict, prompt: str, item: InputFile) -> dict:
     if not is_unset(params.get("aspect_ratio")):
         body["ratio"] = params["aspect_ratio"]
     return body
+
+
+#: Sand.ai's per-request limits on each kind of reference.
+REFERENCE_KINDS = (
+    ("image", "reference_images", 10),
+    ("video", "reference_videos", 5),
+    ("audio", "reference_audios", 5),
+)
+
+
+def build_reference_input(
+    profile: dict,
+    spec: EndpointSpec,
+    params: dict,
+    prompt: str,
+    item: InputFile,
+    upload: Callable[[Path], str],
+) -> tuple[dict, list[str]]:
+    """Body for a create with reference pictures, videos and sounds.
+
+    An https address goes in as ``url``; anything else is a local file, sent
+    through ``upload`` for its asset id. The limits are checked before the
+    first upload.
+    """
+    payload, warnings = build_input(profile, spec, params, prompt, replace(item, reference_urls=[], references={}))
+    slots = item.references or {}
+    groups = [
+        (kind, limit, (item.reference_urls if kind == "image" else []) + list(slots.get(slot) or []))
+        for kind, slot, limit in REFERENCE_KINDS
+    ]
+    for kind, limit, refs in groups:
+        if len(refs) > limit:
+            raise EngineError(f"{len(refs)} reference {kind}s given; Sand.ai takes at most {limit}")
+    for kind, _, refs in groups:
+        for ref in refs:
+            source = {"url": ref} if ref.startswith("https://") else {"assetId": upload(Path(ref))}
+            payload["parts"].append({"type": f"reference_{kind}", kind: source})
+    return payload, warnings
 
 
 def _camel(key: str) -> str:

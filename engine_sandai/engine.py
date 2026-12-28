@@ -31,7 +31,7 @@ from typing import Any
 from . import outputs, tasks, transport
 from .catalog import Catalog, EndpointSpec, load_catalog
 from .datatypes import EngineError, InputFile, OutputFile, ProgressEvent
-from .payloads import build_ark_input, build_input, compose_prompt
+from .payloads import build_ark_input, build_input, build_reference_input, compose_prompt
 
 DEFAULT_POLL_INTERVAL = 10.0
 DEFAULT_TASK_TIMEOUT = 3600.0
@@ -40,6 +40,7 @@ SUBMIT_PATH = "v2/generations"
 STATUS_PATH = "v2/generations/{id}"
 ARK_SUBMIT_PATH = "compatible/ark/api/v3/contents/generations/tasks"
 ARK_STATUS_PATH = ARK_SUBMIT_PATH + "/{id}"
+UPLOAD_PATH = "v1/assets"
 ARK_MODEL = "magi-2"
 
 
@@ -129,12 +130,18 @@ class Engine:
             ark = spec.id == "magi-2-image-to-video"  # the only model on the Ark path
             if ark:
                 api_payload = build_ark_input(params, prompt, item)
+            elif spec.id == "magi-2-reference-to-video":
+                api_payload, warnings = build_reference_input(
+                    self._profile, spec, params, prompt, item, lambda path: self._upload(path, prefix)
+                )
+                for warning in warnings:
+                    self._emit(f"{prefix} ⚠️  {warning}", level="warning")
             else:
                 api_payload, warnings = build_input(self._profile, spec, params, prompt, item)
                 for warning in warnings:
                     self._emit(f"{prefix} ⚠️  {warning}", level="warning")
 
-            model = ARK_MODEL if ark else spec.model
+            model = ARK_MODEL if ark or spec.id == "magi-2-reference-to-video" else spec.model
             record = self._dispatch({"model": model, **api_payload}, prefix, ark)
             urls = tasks.output_urls(record)
             self._emit(f"{prefix} 📦 Payload: {api_payload}")
@@ -212,6 +219,17 @@ class Engine:
             emit=self._emit,
             prefix=prefix,
         )
+
+    def _upload(self, path: Path, prefix: str) -> str:
+        """Upload one local file once, no retry; return its asset id as a decimal string."""
+        self._emit(f"{prefix} ⬆️  Uploading {path.name}...")
+        try:
+            asset_id = self._client().upload(UPLOAD_PATH, path).get("id")
+        except OSError as exc:
+            raise EngineError(f"Cannot read {path.name}: {exc.strerror}") from None
+        if isinstance(asset_id, bool) or not isinstance(asset_id, int):
+            raise EngineError(f"Sand.ai accepted {path.name} but returned no asset id")
+        return str(asset_id)
 
     def _make_request(self, prefix: str) -> Callable[..., dict]:
         """A retrying request function bound to this batch's retry policy."""
