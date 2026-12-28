@@ -126,7 +126,7 @@ class Engine:
 
         api_payload: dict | None = None
         try:
-            ark = bool(spec.image_url_param)  # pictures in: the Ark path
+            ark = spec.id == "magi-2-image-to-video"  # the only model on the Ark path
             if ark:
                 api_payload = build_ark_input(params, prompt, item)
             else:
