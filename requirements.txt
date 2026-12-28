@@ -1,0 +1,5 @@
+# The skeleton's one third-party runtime dependency is certifi: a fresh Windows
+# may lack root certificates in its system store, so TLS trusts certifi's list.
+# Submit, poll and download are otherwise plain REST over urllib. A provider
+# whose API is a vendor SDK belongs here instead.
+certifi
