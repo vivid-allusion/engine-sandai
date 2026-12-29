@@ -1,15 +1,17 @@
 # engine-sandai
 
-Engine wrapper for **sandai** — the uniform interface that the Image and
-Video Generators call instead of talking to the provider directly.
+> **Unofficial.** This is an independent, open-source client for Sand.ai's documented API. Sand.ai did not make it and does not endorse or sponsor it, and we are not affiliated with Sand.ai. The engine is named after the service it connects to. Sand.ai and the model names used here belong to their owners. You use Sand.ai with your own account and your own key, under Sand.ai's own terms.
 
-Scaffolded by `new_engine.py`; the entry below is from Sand.ai's own pages.
+A Sand.ai (https://sand.ai) engine: MAGI-2 video through one key, `SAND_AI_API_KEY`. It gives the Image and Video
+Generators one uniform interface, so they never talk to the provider directly.
 
-| Endpoint | Media | Prompt | Summary |
-|---|---|---|---|
-| `magi-2` | VID | required | MAGI-2 text to video |
+| Model | Starts from |
+|---|---|
+| `magi-2-text-to-video` | words |
+| `magi-2-image-to-video` | a first frame, or a first and a last frame |
+| `magi-2-reference-to-video` | reference pictures, videos and sound |
 
-First slice: words only. First/last frame and references come later.
+Settings and prices are taken from Sand.ai's own pages (https://platform.sand.ai/docs/).
 
 ## The interface
 
@@ -46,15 +48,8 @@ Two suites run: this engine's own tests, and the shared conformance suite
 (`engine-conformance`) that every engine in the fleet must pass. Passing it is
 the gate.
 
-## Before this ships
-
-- [ ] fill in `[pricing]` in each catalogue entry from the provider's page;
-- [ ] prove one real call per endpoint and record it with
-      `engine-mgmt/tools/engine_status.py record`, then `write`;
-- [ ] check the `[general]` block of each entry against the provider's schema —
-      a media key the scaffold could not recognise is a 400 waiting to happen.
-
 ## Scope
 
-Image and video only (`engine-mgmt/SCOPE.md`). Chat, embedding and speech
-models are observed and skipped, never carried.
+Video only. Chat, embedding and speech models are left out.
+
+MIT licence.
