@@ -11,7 +11,12 @@ Generators one uniform interface, so they never talk to the provider directly.
 | `magi-2-image-to-video` | a first frame, or a first and a last frame |
 | `magi-2-reference-to-video` | reference pictures, videos and sound |
 
-Settings and prices are taken from Sand.ai's own pages (https://platform.sand.ai/docs/).
+Sand.ai has no public model list, so the list, its settings and its prices are read from Sand.ai's own pages
+(https://platform.sand.ai/docs/: `model-pricing`, `create-generation`, `ark-generations`). To bring it up to date:
+
+```
+python scripts/refresh_models.py
+```
 
 ## The interface
 

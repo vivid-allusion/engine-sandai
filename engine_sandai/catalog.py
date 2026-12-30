@@ -93,6 +93,9 @@ class EndpointSpec:
     prompt_mode: str = "required"
     known: bool = True
     params: dict = field(default_factory=dict)
+    #: The name sent to the provider, and what a run starts from: words, frames or references.
+    api_model: str = ""
+    way: str = "words"
     status: str = "experimental"
 
     @property
@@ -152,6 +155,7 @@ def fallback_spec(model: str, category: str = "") -> EndpointSpec:
         label=model,
         image_url_param="image_url",
         prompt_mode="optional",
+        api_model=model,
         known=False,
     )
 
@@ -248,4 +252,6 @@ def _read_spec(path: Path, category: str) -> EndpointSpec | None:
         duration_param_name=str(general.get("duration_param_name") or "duration_seconds"),
         prompt_mode=str(general.get("prompt") or "required"),
         params=params,
+        api_model=str(general.get("model") or model),
+        way=str(general.get("way") or "words"),
     )

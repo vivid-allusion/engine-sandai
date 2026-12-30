@@ -99,7 +99,7 @@ def build_ark_input(params: dict, prompt: str, item: InputFile) -> dict:
     for role, urls in frames:
         content.extend({"type": "image_url", "role": role, "image_url": {"url": url}} for url in urls)
     body: dict[str, Any] = {"content": content}
-    for key in ("duration", "generate_audio", "seed", "resolution"):
+    for key in ("duration", "generate_audio", "enhance_prompt", "seed", "resolution"):
         if not is_unset(params.get(key)):
             body[key] = params[key]
     if not is_unset(params.get("aspect_ratio")):

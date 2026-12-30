@@ -41,7 +41,6 @@ STATUS_PATH = "v2/generations/{id}"
 ARK_SUBMIT_PATH = "compatible/ark/api/v3/contents/generations/tasks"
 ARK_STATUS_PATH = ARK_SUBMIT_PATH + "/{id}"
 UPLOAD_PATH = "v1/assets"
-ARK_MODEL = "magi-2"
 
 
 class Engine:
@@ -127,10 +126,10 @@ class Engine:
 
         api_payload: dict | None = None
         try:
-            ark = spec.id == "magi-2-image-to-video"  # the only model on the Ark path
+            ark = spec.way == "frames"  # only the Ark path takes frames
             if ark:
                 api_payload = build_ark_input(params, prompt, item)
-            elif spec.id == "magi-2-reference-to-video":
+            elif spec.way == "references":
                 api_payload, warnings = build_reference_input(
                     self._profile, spec, params, prompt, item, lambda path: self._upload(path, prefix)
                 )
@@ -141,8 +140,7 @@ class Engine:
                 for warning in warnings:
                     self._emit(f"{prefix} ⚠️  {warning}", level="warning")
 
-            model = ARK_MODEL if ark or spec.id == "magi-2-reference-to-video" else spec.model
-            record = self._dispatch({"model": model, **api_payload}, prefix, ark)
+            record = self._dispatch({"model": spec.api_model, **api_payload}, prefix, ark)
             urls = tasks.output_urls(record)
             self._emit(f"{prefix} 📦 Payload: {api_payload}")
             saved = self._save_results(
